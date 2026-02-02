@@ -40,7 +40,7 @@ This project provides a real-time visualization of APRS packets received via a S
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/yourusername/aprs-viewer.git
+   git clone https://github.com/jjlamont/aprs-viewer.git
    cd aprs-viewer
    ```
 
