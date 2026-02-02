@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  aprs-viewer:
+    build: .
+    privileged: true
+    ports:
+      - "5000:5000"
+    environment:
+      # Set to 'true' to test without hardware
+      - MOCK_MODE=${MOCK_MODE:-false}
+      # Set timezone to match host
+      - TZ=America/Chicago
+    volumes:
+      # Dynamic USB access
+      - /dev/bus/usb:/dev/bus/usb
+      # Mount host timezone data
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+    restart: unless-stopped

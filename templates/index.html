@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>APRS Viewer</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Leaflet -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <style>
+        body {
+            background-color: #f1f5f9;
+            /* Slate 100 */
+            color: #334155;
+            /* Slate 700 */
+            font-family: 'Inter', sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .navbar {
+            background-color: #ffffff;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+            padding: 1rem 1.5rem;
+            z-index: 20;
+        }
+
+        .navbar-brand {
+            font-weight: 600;
+            color: #0f172a !important;
+            /* Slate 900 */
+            font-size: 1.25rem;
+            display: flex;
+            align-items: center;
+        }
+
+        .navbar-brand svg {
+            margin-right: 0.75rem;
+            color: #3b82f6;
+            /* Blue 500 */
+        }
+
+        .main-layout {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem;
+            gap: 1.5rem;
+            overflow: hidden;
+        }
+
+        .card-box {
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            border: 1px solid #e2e8f0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* List Section */
+        .list-container {
+            flex: 0 0 40%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .table-wrapper {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .table {
+            margin-bottom: 0;
+            width: 100%;
+        }
+
+        .table thead th {
+            background-color: #f8fafc;
+            /* Slate 50 */
+            color: #64748b;
+            /* Slate 500 */
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+            border-bottom: 2px solid #e2e8f0;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .table td {
+            vertical-align: middle;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.875rem;
+        }
+
+        .timestamp {
+            font-family: 'JetBrains Mono', 'Roboto Mono', monospace;
+            color: #64748b;
+            font-size: 0.8rem;
+        }
+
+        .callsign {
+            font-weight: 600;
+            color: #2563eb;
+            /* Blue 600 */
+            background: #eff6ff;
+            /* Blue 50 */
+            padding: 2px 8px;
+            border-radius: 4px;
+            display: inline-block;
+        }
+
+        .coords {
+            font-family: 'JetBrains Mono', 'Roboto Mono', monospace;
+            color: #059669;
+            /* Emerald 600 */
+        }
+
+        .symbol-cell {
+            text-align: center;
+            font-size: 1.1em;
+        }
+
+        /* Map Section */
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+            z-index: 1;
+        }
+
+        /* Controls */
+        .controls-bar {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .btn-reset {
+            background-color: #f1f5f9;
+            color: #475569;
+            border: 1px solid #e2e8f0;
+            font-weight: 500;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+        }
+
+        .btn-reset:hover {
+            background-color: #e2e8f0;
+            color: #1e293b;
+        }
+
+        /* Custom Scrollbar */
+        .table-wrapper::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .table-wrapper::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+
+        .table-wrapper::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        .table-wrapper::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        .raw-text {
+            color: #94a3b8;
+            font-family: monospace;
+            font-size: 0.75rem;
+        }
+
+        @keyframes highlightFade {
+            0% {
+                background-color: #fef9c3;
+            }
+
+            /* Yellow-100 */
+            100% {
+                background-color: transparent;
+            }
+        }
+
+        .new-packet-highlight {
+            animation: highlightFade 4s ease-out;
+        }
+
+        /* Status Badge */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.375rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            border: 1px solid;
+        }
+
+        .status-badge.operational {
+            background-color: #d1fae5;
+            color: #065f46;
+            border-color: #6ee7b7;
+        }
+
+        .status-badge.error {
+            background-color: #fee2e2;
+            color: #991b1b;
+            border-color: #fca5a5;
+        }
+
+        .status-badge.mock {
+            background-color: #fef3c7;
+            color: #92400e;
+            border-color: #fcd34d;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status-badge.operational .status-dot {
+            background-color: #10b981;
+        }
+
+        .status-badge.error .status-dot {
+            background-color: #ef4444;
+        }
+
+        .status-badge.mock .status-dot {
+            background-color: #f59e0b;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        /* Telemetry Styles */
+        .telemetry-tag {
+            display: inline-flex;
+            align-items: center;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 4px;
+            padding: 1px 6px;
+            margin-right: 4px;
+            margin-top: 2px;
+            font-size: 0.7rem;
+            font-family: inherit;
+        }
+
+        .telemetry-label {
+            color: #64748b;
+            font-weight: 500;
+            margin-right: 4px;
+        }
+
+        .telemetry-value {
+            color: #0f172a;
+            font-weight: 600;
+        }
+
+        .telemetry-unit {
+            color: #94a3b8;
+            margin-left: 1px;
+        }
+
+        /* Data Badges */
+        .data-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #475569;
+            margin-right: 0.5rem;
+        }
+
+        .data-badge svg {
+            margin-right: 4px;
+            opacity: 0.7;
+        }
+
+        .badge-alt {
+            color: #8b5cf6;
+            border-color: #ddd6fe;
+            background: #f5f3ff;
+        }
+
+        .badge-spd {
+            color: #f59e0b;
+            border-color: #fde68a;
+            background: #fffbeb;
+        }
+
+        .badge-cse {
+            color: #3b82f6;
+            border-color: #bfdbfe;
+            background: #eff6ff;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Header -->
+    <nav class="navbar d-flex justify-content-between align-items-center">
+        <div class="navbar-brand">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-broadcast"
+                viewBox="0 0 16 16">
+                <path
+                    d="M3.05 3.05a7 7 0 0 0 0 9.9.5.5 0 0 1-.707.707 8 8 0 0 1 0-11.314.5.5 0 0 1 .707.707zm2.122 2.122a4 4 0 0 0 0 5.656.5.5 0 0 1-.708.708 5 5 0 0 1 0-7.072.5.5 0 0 1 .708.708zm5.656-.708a.5.5 0 0 1 .708 0 5 5 0 0 1 0 7.072.5.5 0 0 1-.708-.708 4 4 0 0 0 0-5.656.5.5 0 0 1 0-.708zm2.122-2.12a.5.5 0 0 1 .707 0 8 8 0 0 1 0 11.313.5.5 0 0 1-.707-.707 7 7 0 0 0 0-9.9.5.5 0 0 1 0-.707zM10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0z" />
+            </svg>
+            APRS Monitor
+        </div>
+        <div class="d-flex align-items-center gap-3">
+            <!-- Status Badge -->
+            <div id="statusBadge" class="status-badge mock" title="Initializing...">
+                <span class="status-dot"></span>
+                <span id="statusText">Starting...</span>
+            </div>
+
+            <button id="restartBtn" onclick="restartSDR()" class="btn btn-warning btn-sm d-none">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor"
+                    class="bi bi-arrow-clockwise me-1" viewBox="0 0 16 16">
+                    <path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2v1z" />
+                    <path
+                        d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466z" />
+                </svg>
+                Restart SDR
+            </button>
+
+            <div class="controls-bar">
+                <button onclick="clearCache()" class="btn btn-reset btn-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor"
+                        class="bi bi-trash me-1" viewBox="0 0 16 16">
+                        <path
+                            d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z" />
+                        <path fill-rule="evenodd"
+                            d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z" />
+                    </svg>
+                    Clear Cache
+                </button>
+                <button onclick="fitMapBounds()" class="btn btn-reset btn-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor"
+                        class="bi bi-arrows-fullscreen me-1" viewBox="0 0 16 16">
+                        <path fill-rule="evenodd"
+                            d="M5.828 10.172a.5.5 0 0 0-.707 0l-4.096 4.096V11.5a.5.5 0 0 0-1 0v3.975a.5.5 0 0 0 .5.5H4.5a.5.5 0 0 0 0-1H1.732l4.096-4.096a.5.5 0 0 0 0-.707zm4.344 0a.5.5 0 0 1 .707 0l4.096 4.096V11.5a.5.5 0 1 1 1 0v3.975a.5.5 0 0 1-.5.5H11.5a.5.5 0 0 1 0-1h2.768l-4.096-4.096a.5.5 0 0 1 0-.707zm0-4.344a.5.5 0 0 0 .707 0l4.096-4.096V4.5a.5.5 0 1 0 1 0V.525a.5.5 0 0 0-.5-.5H11.5a.5.5 0 0 0 0 1h2.768l-4.096 4.096a.5.5 0 0 0 0 .707zm-4.344 0a.5.5 0 0 1-.707 0L1.025 1.732V4.5a.5.5 0 0 1-1 0V.525a.5.5 0 0 1 .5-.5H4.5a.5.5 0 0 1 0 1H1.732l4.096 4.096a.5.5 0 0 1 0 .707z" />
+                    </svg>
+                    Reset Map
+                </button>
+                <div class="form-check form-switch m-0">
+                    <input class="form-check-input" type="checkbox" id="showRawCheck">
+                    <label class="form-check-label small text-muted" for="showRawCheck">Raw Data</label>
+                </div>
+            </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-layout">
+        <!-- List Section -->
+        <div class="card-box list-container">
+            <div class="table-wrapper">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th style="width: 180px;">Time</th>
+                            <th style="width: 120px;">Source</th>
+                            <th style="width: 120px;">Dest</th>
+                            <th style="width: 180px;">Coords</th>
+                            <th style="width: 50px;">Sym</th>
+                            <th>Comment</th>
+                        </tr>
+                    </thead>
+                    <tbody id="packet-body">
+                        <!-- Packets -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Map Section -->
+        <div class="card-box map-container">
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        // --- Map Initialization ---
+        var map = L.map('map', {
+            zoomControl: false // Reposition zoom control
+        }).setView([37.0902, -95.7129], 4);
+
+        L.control.zoom({
+            position: 'bottomright'
+        }).addTo(map);
+
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap'
+        }).addTo(map);
+
+        var markers = {};
+        var knownSignatures = new Set();
+        var isFirstLoad = true;
+
+        function fitMapBounds() {
+            var group = new L.featureGroup(Object.values(markers));
+            if (group.getLayers().length > 0) {
+                map.fitBounds(group.getBounds(), { padding: [50, 50] });
+            } else {
+                map.setView([37.0902, -95.7129], 4);
+            }
+        }
+
+        const showRawCheck = document.getElementById('showRawCheck');
+
+        function updateData() {
+            fetch('/api/packets')
+                .then(response => response.json())
+                .then(data => {
+                    const tbody = document.getElementById('packet-body');
+                    const showRaw = showRawCheck.checked;
+
+                    // Clear current table (Optimization: could use diffing, but full rebuild is safe for now)
+                    tbody.innerHTML = '';
+
+                    let hasNewMarker = false;
+
+                    data.forEach(pkt => {
+                        // Unique signature for the packet
+                        const sig = `${pkt.timestamp}|${pkt.source}|${pkt.raw}`;
+                        let rowClass = "";
+
+                        // Check if new
+                        if (!knownSignatures.has(sig)) {
+                            knownSignatures.add(sig);
+                            if (!isFirstLoad) {
+                                rowClass = "new-packet-highlight";
+                            }
+                        }
+
+                        // --- Table Row ---
+                        let coords = '-';
+                        if (pkt.latitude && pkt.longitude) {
+                            coords = `${pkt.latitude.toFixed(4)}, ${pkt.longitude.toFixed(4)}`;
+                        }
+
+                        let rawRow = '';
+                        if (showRaw) {
+                            rawRow = `<tr class="${rowClass}"><td colspan="6" class="raw-text pt-0 pb-2 ps-4">RAW: ${pkt.raw}</td></tr>`;
+                        }
+
+                        // --- Telemetry & Position Section ---
+                        let extraDataHtml = '<div class="mt-1 d-flex flex-wrap gap-1">';
+
+                        // Altitude
+                        if (pkt.altitude !== '' && pkt.altitude !== null) {
+                            extraDataHtml += `
+                                <span class="data-badge badge-alt" title="Altitude">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor" viewBox="0 0 16 16"><path d="M7 11.5a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 0 1h-1a.5.5 0 0 1-.5-.5zm-2-3a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5zm-2-3a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1h-9a.5.5 0 0 1-.5-.5z"/><path d="M3.5 12V3h1v9h-1zm9 0V3h1v9h-1z"/></svg>
+                                    ${pkt.altitude} ${pkt.altitude_unit || 'm'}
+                                </span>`;
+                        }
+
+                        // Speed
+                        if (pkt.speed !== '' && pkt.speed !== null && pkt.speed > 0) {
+                            extraDataHtml += `
+                                <span class="data-badge badge-spd" title="Speed">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor" viewBox="0 0 16 16"><path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71V3.5z"/><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0z"/></svg>
+                                    ${pkt.speed} ${pkt.speed_unit || 'kn'}
+                                </span>`;
+                        }
+
+                        // Course
+                        if (pkt.course !== '' && pkt.course !== null) {
+                            extraDataHtml += `
+                                <span class="data-badge badge-cse" title="Course">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor" viewBox="0 0 16 16"><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm3.5-7.5L8 12 4.5 8.5 4 8l.5-.5L8 4l3.5 3.5.5.5-.5.5z"/></svg>
+                                    ${pkt.course}°
+                                </span>`;
+                        }
+
+                        if (pkt.telemetry && pkt.telemetry.length > 0) {
+                            pkt.telemetry.forEach(t => {
+                                extraDataHtml += `
+                                    <span class="telemetry-tag">
+                                        <span class="telemetry-label">${t.name}:</span>
+                                        <span class="telemetry-value">${t.value}</span>
+                                        <span class="telemetry-unit">${t.unit}</span>
+                                    </span>`;
+                            });
+                        }
+                        extraDataHtml += '</div>';
+
+                        const row = `
+                        <tr class="${rowClass}">
+                            <td class="timestamp">${pkt.timestamp}</td>
+                            <td><span class="callsign">${pkt.source}</span></td>
+                            <td>${pkt.dest || '<span class="text-muted">-</span>'}</td>
+                            <td class="coords">${coords}</td>
+                            <td class="symbol-cell">${pkt.symbol || '<span class="text-muted">-</span>'}</td>
+                            <td class="comment">
+                                <div>${pkt.comment || ''}</div>
+                                ${extraDataHtml}
+                            </td>
+                        </tr>
+                        ${rawRow}
+                        `;
+                        tbody.innerHTML += row;
+
+                        // --- Map Marker ---
+                        if (pkt.latitude && pkt.longitude) {
+                            var key = pkt.source;
+                            var content = `
+                                <div style="font-family: Inter, sans-serif; min-width: 200px;">
+                                    <strong>${pkt.source}</strong><br>
+                                    <span class="text-muted" style="font-size:0.85em">${pkt.timestamp}</span><br>
+                                    <div class="mt-1">${pkt.comment || ''}</div>
+                                    <div class="mt-2" style="border-top: 1px solid #f1f5f9; pt-1">
+                                        ${extraDataHtml}
+                                    </div>
+                                </div>
+                            `;
+
+                            if (markers[key]) {
+                                markers[key].setLatLng([pkt.latitude, pkt.longitude])
+                                    .setPopupContent(content);
+                            } else {
+                                markers[key] = L.marker([pkt.latitude, pkt.longitude])
+                                    .addTo(map)
+                                    .bindPopup(content);
+                                hasNewMarker = true;
+                            }
+                        }
+                    });
+
+                    isFirstLoad = false;
+
+                    // Auto-zoom when new markers are added
+                    if (hasNewMarker && Object.keys(markers).length > 0) {
+                        fitMapBounds();
+                    }
+                })
+                .catch(console.error);
+        }
+
+        function clearCache() {
+            if (confirm('Clear all received packets?')) {
+                fetch('/api/clear', { method: 'POST' })
+                    .then(response => response.json())
+                    .then(data => {
+                        console.log('Cache cleared:', data);
+                        knownSignatures.clear();
+                        updateData();
+                    })
+                    .catch(console.error);
+            }
+        }
+
+        function updateStatus() {
+            fetch('/api/status')
+                .then(response => response.json())
+                .then(status => {
+                    const badge = document.getElementById('statusBadge');
+                    const text = document.getElementById('statusText');
+                    const restartBtn = document.getElementById('restartBtn');
+
+                    // Remove all status classes
+                    badge.classList.remove('operational', 'error', 'mock');
+
+                    // Determine status class
+                    if (status.mode === 'MOCK') {
+                        badge.classList.add('mock');
+                        text.textContent = 'Mock Mode';
+                        badge.title = status.message;
+                        restartBtn.classList.add('d-none');
+                    } else if (status.operational) {
+                        badge.classList.add('operational');
+                        text.textContent = 'Operational';
+                        badge.title = status.message + (status.last_packet_time ? ` (Last: ${status.last_packet_time})` : '');
+                        restartBtn.classList.add('d-none');
+                    } else {
+                        badge.classList.add('error');
+                        text.textContent = 'Hardware Error';
+                        badge.title = status.message;
+                        restartBtn.classList.remove('d-none');
+                    }
+                })
+                .catch(err => {
+                    console.error('Status check failed:', err);
+                    const badge = document.getElementById('statusBadge');
+                    badge.classList.remove('operational', 'mock');
+                    badge.classList.add('error');
+                    document.getElementById('statusText').textContent = 'Server Connection Error';
+                });
+        }
+
+        function restartSDR() {
+            const restartBtn = document.getElementById('restartBtn');
+            restartBtn.disabled = true;
+            restartBtn.textContent = 'Restarting...';
+
+            fetch('/api/restart', { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    console.log('Restart initiated:', data);
+                    setTimeout(() => {
+                        restartBtn.disabled = false;
+                        restartBtn.innerHTML = `
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" class="bi bi-arrow-clockwise me-1" viewBox="0 0 16 16">
+                                <path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2v1z"/>
+                                <path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466z"/>
+                            </svg>
+                            Restart SDR
+                        `;
+                        updateStatus();
+                    }, 2000);
+                })
+                .catch(err => {
+                    console.error('Restart failed:', err);
+                    restartBtn.disabled = false;
+                });
+        }
+
+        showRawCheck.addEventListener('change', updateData);
+        setInterval(updateData, 2000);
+        setInterval(updateStatus, 5000);
+        updateData();
+        updateStatus();
+    </script>
+</body>
+
+</html>
